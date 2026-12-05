@@ -1,3 +1,10 @@
+x-app: &app
+  build: ./app
+  image: uptime-platform:local
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://uptime:uptime-local-only@db:5432/uptime
+
 services:
   db:
     image: postgres:17-alpine
@@ -14,6 +21,28 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  migrate:
+    <<: *app
+    command: ["python", "migrate.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["python", "worker.py"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:
