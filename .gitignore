@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 
 .env
+k8s/secrets/*.env
 *.pem
 
 # Terraform
