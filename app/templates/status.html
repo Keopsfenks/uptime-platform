@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>Service Status</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .target { display: flex; justify-content: space-between; align-items: center;
+              padding: .75rem 1rem; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: .5rem; }
+    .right { text-align: right; }
+    .up { color: #15803d; } .down { color: #b91c1c; } .unknown { color: #6b7280; }
+    .meta { font-size: .85rem; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <h1>Service Status</h1>
+  {% for t in targets %}
+  <div class="target">
+    <div>
+      <strong>{{ t.name }}</strong>
+      <div class="meta">{{ t.url }}</div>
+    </div>
+    <div class="right">
+      {% if t.ok is none %}<span class="unknown">● no data</span>
+      {% elif t.ok %}<span class="up">● up</span>
+      {% else %}<span class="down">● down</span>{% endif %}
+      <div class="meta">
+        {% if t.latency_ms is not none %}{{ t.latency_ms }} ms · {% endif %}
+        24h uptime: {{ t.uptime_pct if t.uptime_pct is not none else "–" }}%
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p>No targets yet.</p>
+  {% endfor %}
+</body>
+</html>
