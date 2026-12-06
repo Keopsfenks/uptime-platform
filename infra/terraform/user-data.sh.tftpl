@@ -1,0 +1,40 @@
+#!/bin/bash
+# Runs once, on first boot of the EC2 instance (cloud-init).
+# Log: /var/log/cloud-init-output.log
+set -euo pipefail
+
+# --- 1. ECR credential provider -------------------------------------------
+# ECR tokens expire every 12 hours, so a static imagePullSecret would break.
+# The kubelet calls this plugin whenever it pulls an *.dkr.ecr.* image and the
+# plugin gets a fresh token with the instance role. No secrets on disk.
+CP_DIR=/var/lib/rancher/credentialprovider
+mkdir -p "$CP_DIR/bin"
+curl -fsSLo "$CP_DIR/bin/ecr-credential-provider" \
+  "https://artifacts.k8s.io/binaries/cloud-provider-aws/${ecr_credential_provider_version}/linux/amd64/ecr-credential-provider-linux-amd64"
+echo "${ecr_credential_provider_sha256}  $CP_DIR/bin/ecr-credential-provider" | sha256sum -c -
+chmod 0755 "$CP_DIR/bin/ecr-credential-provider"
+
+cat > "$CP_DIR/config.yaml" <<'YAML'
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+  - name: ecr-credential-provider
+    matchImages:
+      - "*.dkr.ecr.*.amazonaws.com"
+    defaultCacheDuration: "6h"
+    apiVersion: credentialprovider.kubelet.k8s.io/v1
+YAML
+
+# --- 2. k3s ---------------------------------------------------------------
+# k3s picks the credential provider up from the default paths above.
+# --secrets-encryption: Kubernetes Secrets are encrypted at rest in the datastore.
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - server \
+  --write-kubeconfig-mode 0600 \
+  --secrets-encryption
+
+# --- 3. Repository checkout used by deploy/aws/deploy.sh ------------------
+apt-get update -y
+apt-get install -y --no-install-recommends git
+git clone --depth 1 "${repository_url}" /opt/uptime-platform
+
+echo "bootstrap finished"

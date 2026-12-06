@@ -22,3 +22,4 @@ monitoring/**/secrets/*.yaml
 
 # Kişisel çalışma notları
 _notlar/
+k8s/release/
