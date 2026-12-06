@@ -35,3 +35,16 @@ def test_worker_records_target_state():
 
     assert sample("uptime_target_up", {"target": "demo"}) == 0
     assert sample("uptime_checks_total", {"target": "demo", "result": "fail"}) >= 1
+
+
+def test_api_process_does_not_export_worker_metrics():
+    import subprocess
+    import sys
+
+    code = ("import main; from prometheus_client import generate_latest; "
+            "print(generate_latest().decode())")
+    output = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                            text=True, check=True).stdout
+
+    assert "uptime_http_requests_total" in output
+    assert "uptime_worker_last_round_timestamp_seconds" not in output

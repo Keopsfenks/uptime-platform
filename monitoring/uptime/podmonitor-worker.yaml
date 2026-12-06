@@ -1,0 +1,13 @@
+# The worker has no Service (nothing calls it), so it is scraped pod-by-pod.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: worker
+  namespace: uptime
+spec:
+  selector:
+    matchLabels:
+      app: worker
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s

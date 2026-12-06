@@ -8,13 +8,23 @@ import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from prometheus_client import Counter, Histogram
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, HttpUrl
 
 from db import get_connection
-from metrics import HTTP_LATENCY, HTTP_REQUESTS, start_metrics_server
+from metrics import start_metrics_server
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
+
+HTTP_REQUESTS = Counter(
+    "uptime_http_requests_total", "HTTP requests handled by the API",
+    ["method", "route", "status"],
+)
+HTTP_LATENCY = Histogram(
+    "uptime_http_request_duration_seconds", "API request latency",
+    ["method", "route"],
+)
 
 
 

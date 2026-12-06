@@ -1,0 +1,34 @@
+# Copy to monitoring/stack/secrets/alertmanager-telegram.yaml (gitignored),
+# fill in the bot token and chat id, then:
+#   kubectl apply -f monitoring/stack/secrets/alertmanager-telegram.yaml
+#
+# HelmChartConfig is merged on top of the HelmChart values by the k3s Helm
+# controller, so the token never has to be committed to the repo.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: kube-prometheus-stack
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    alertmanager:
+      config:
+        route:
+          receiver: telegram
+          group_by: ["alertname", "namespace"]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 4h
+          routes:
+            - receiver: "null"
+              matchers: ['alertname = "Watchdog"']
+            - receiver: "null"
+              matchers: ['alertname = "InfoInhibitor"']
+        receivers:
+          - name: "null"
+          - name: telegram
+            telegram_configs:
+              - bot_token: "123456:REPLACE_ME"
+                chat_id: 123456789
+                parse_mode: HTML
+                send_resolved: true

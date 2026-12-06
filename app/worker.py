@@ -4,14 +4,36 @@ import time
 import urllib.error
 import urllib.request
 
+from prometheus_client import Counter, Gauge, Histogram
+
 from db import get_connection
-from metrics import (CHECK_LATENCY, CHECKS, LAST_ROUND, ROUND_FAILURES, TARGET_UP,
-                     start_metrics_server)
+from metrics import start_metrics_server
 
 INTERVAL = int(os.environ.get("CHECK_INTERVAL_SECONDS", "60"))
 TIMEOUT = float(os.environ.get("CHECK_TIMEOUT_SECONDS", "10"))
 
 log = logging.getLogger("worker")
+
+CHECKS = Counter(
+    "uptime_checks_total", "URL checks performed by the worker",
+    ["target", "result"],
+)
+CHECK_LATENCY = Histogram(
+    "uptime_check_duration_seconds", "Latency of a single URL check",
+    ["target"],
+    buckets=(0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
+)
+TARGET_UP = Gauge(
+    "uptime_target_up", "1 if the last check of the target succeeded, else 0",
+    ["target"],
+)
+LAST_ROUND = Gauge(
+    "uptime_worker_last_round_timestamp_seconds",
+    "Unix time of the last worker round that finished without an error",
+)
+ROUND_FAILURES = Counter(
+    "uptime_worker_round_failures_total", "Worker rounds that raised an error",
+)
 _reported_targets: set[str] = set()
 
 
@@ -20,7 +42,7 @@ def check_url(url: str) -> dict:
     start = time.perf_counter()
     status_code, error = None, None
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "uptime-platform/0.2"})
+        request = urllib.request.Request(url, headers={"User-Agent": "uptime-platform/0.2.1"})
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             status_code = response.status
     except urllib.error.HTTPError as exc:

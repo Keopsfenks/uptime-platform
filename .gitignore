@@ -6,6 +6,8 @@ __pycache__/
 
 .env
 k8s/secrets/*.env
+monitoring/**/secrets/*.env
+monitoring/**/secrets/*.yaml
 *.pem
 
 # Terraform
