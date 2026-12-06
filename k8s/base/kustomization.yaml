@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Environment-independent manifests. Secrets and the image location are
+# supplied by the overlays (local = k3d, aws = k3s on EC2).
+namespace: uptime
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - worker.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: app-config
+    literals:
+      - CHECK_INTERVAL_SECONDS=60
+      - CHECK_TIMEOUT_SECONDS=10
