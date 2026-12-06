@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, HttpUrl
 from db import get_connection
 from metrics import start_metrics_server
 
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.2.2"
 
 HTTP_REQUESTS = Counter(
     "uptime_http_requests_total", "HTTP requests handled by the API",

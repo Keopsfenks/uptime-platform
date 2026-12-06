@@ -14,4 +14,4 @@ secretGenerator:
 images:
   - name: uptime-platform
     newName: k3d-registry.localhost:5050/uptime-platform
-    newTag: "0.2.1"
+    newTag: "0.2.2"

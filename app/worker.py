@@ -47,7 +47,7 @@ def check_url(url: str) -> dict:
     status_code, error = None, None
     try:
         request = urllib.request.Request(  # noqa: S310 - scheme checked above
-            url, headers={"User-Agent": "uptime-platform/0.2.1"})
+            url, headers={"User-Agent": "uptime-platform/0.2.2"})
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310
             status_code = response.status
     except urllib.error.HTTPError as exc:
