@@ -5,6 +5,9 @@ resources:
   - namespace.yaml
   - postgres.yaml
   - migrate-job.yaml
+  - api.yaml
+  - worker.yaml
+  - ingress.yaml
 secretGenerator:
   - name: postgres-credentials
     envs:
@@ -12,6 +15,11 @@ secretGenerator:
   - name: app-secrets
     envs:
       - secrets/app.env
+configMapGenerator:
+  - name: app-config
+    literals:
+      - CHECK_INTERVAL_SECONDS=60
+      - CHECK_TIMEOUT_SECONDS=10
 images:
   - name: uptime-platform
     newName: k3d-registry.localhost:5050/uptime-platform
