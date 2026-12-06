@@ -22,6 +22,9 @@ spec:
         - name: worker
           image: uptime-platform
           command: ["python", "worker.py"]
+          ports:
+            - name: metrics
+              containerPort: 9100
           envFrom:
             - secretRef:
                 name: postgres-credentials

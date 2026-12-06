@@ -1,5 +1,7 @@
 import os
 import secrets
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
@@ -10,10 +12,20 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, HttpUrl
 
 from db import get_connection
+from metrics import HTTP_LATENCY, HTTP_REQUESTS, start_metrics_server
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 
-app = FastAPI(title="Uptime Platform", version=APP_VERSION)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if os.environ.get("METRICS_PORT"):
+        start_metrics_server()
+    yield
+
+
+app = FastAPI(title="Uptime Platform", version=APP_VERSION, lifespan=lifespan)
 templates = Jinja2Templates(directory=Path(__file__).with_name("templates"))
 
 STATUS_QUERY = """
@@ -35,6 +47,23 @@ LEFT JOIN LATERAL (
 ) stats ON true
 ORDER BY t.id
 """
+
+
+@app.middleware("http")
+async def record_metrics(request: Request, call_next):
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        # Use the route template (/api/targets/{target_id}), not the raw path,
+        # so every id does not become a new time series.
+        route = request.scope.get("route")
+        path = route.path if route else "unmatched"
+        HTTP_REQUESTS.labels(request.method, path, str(status_code)).inc()
+        HTTP_LATENCY.labels(request.method, path).observe(time.perf_counter() - started)
 
 
 class TargetIn(BaseModel):

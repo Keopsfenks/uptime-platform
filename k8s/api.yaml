@@ -29,12 +29,16 @@ spec:
           ports:
             - name: http
               containerPort: 8000
+            - name: metrics
+              containerPort: 9100
           envFrom:
             - secretRef:
                 name: postgres-credentials
             - secretRef:
                 name: app-secrets
           env:
+            - name: METRICS_PORT
+              value: "9100"
             - name: DATABASE_URL
               value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
           lifecycle:
@@ -85,3 +89,6 @@ spec:
     - name: http
       port: 80
       targetPort: http
+    - name: metrics
+      port: 9100
+      targetPort: metrics
