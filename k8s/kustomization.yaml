@@ -4,7 +4,15 @@ namespace: uptime
 resources:
   - namespace.yaml
   - postgres.yaml
+  - migrate-job.yaml
 secretGenerator:
   - name: postgres-credentials
     envs:
       - secrets/postgres.env
+  - name: app-secrets
+    envs:
+      - secrets/app.env
+images:
+  - name: uptime-platform
+    newName: k3d-registry.localhost:5050/uptime-platform
+    newTag: "0.1.0"
