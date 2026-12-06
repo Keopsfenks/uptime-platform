@@ -1,0 +1,95 @@
+# Nightly logical backup of Postgres to S3.
+# Two steps in one pod: the init container dumps into a shared emptyDir,
+# then the main container uploads it. Each image does one job.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Europe/Istanbul
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              image: postgres:17-alpine
+              envFrom:
+                - secretRef:
+                    name: postgres-credentials
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGUSER
+                  value: $(POSTGRES_USER)
+                - name: PGPASSWORD
+                  value: $(POSTGRES_PASSWORD)
+                - name: PGDATABASE
+                  value: $(POSTGRES_DB)
+              # $$ is an escaped $ for Kubernetes, which would otherwise try to
+              # expand $(...) as a variable reference.
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  file=/backup/uptime-$$(date -u +%Y%m%dT%H%M%SZ).dump
+                  pg_dump --format=custom --file="$$file"
+                  ls -l "$$file"
+              securityContext:
+                runAsUser: 70 # "postgres" user of the alpine image
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.43.3
+              envFrom:
+                - configMapRef:
+                    name: site-config
+              env:
+                - name: HOME
+                  value: /tmp
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  for f in /backup/*.dump; do
+                    aws s3 cp "$$f" "s3://$${BACKUP_BUCKET}/postgres/$$(basename "$$f")" --region "$${AWS_REGION}"
+                  done
+              securityContext:
+                runAsUser: 1000
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backup
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

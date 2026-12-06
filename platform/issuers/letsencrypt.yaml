@@ -1,0 +1,33 @@
+# HTTP-01: Let's Encrypt fetches a token from http://<host>/.well-known/acme-challenge/
+# through Traefik, so port 80 must be open (it is, see infra/terraform/network.tf).
+# No e-mail on purpose: Let's Encrypt no longer sends expiry mails and
+# cert-manager renews automatically; renewal problems show up as alerts instead.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+---
+# Same, against the staging endpoint (untrusted certs, generous rate limits).
+# Useful while experimenting so the production rate limit is not burned.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-staging-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

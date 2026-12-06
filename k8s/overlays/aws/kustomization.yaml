@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# k3s on EC2. Not applied by hand: deploy/aws/deploy.sh writes the secrets/
+# files and k8s/release/kustomization.yaml, which pins the ECR image to the
+# commit being deployed.
+namespace: uptime
+resources:
+  - ../../base
+  - backup-cronjob.yaml
+  - redirect-https.yaml
+patches:
+  - path: ingress-tls-patch.yaml
+secretGenerator:
+  - name: postgres-credentials
+    envs:
+      - secrets/postgres.env
+  - name: app-secrets
+    envs:
+      - secrets/app.env
+configMapGenerator:
+  # HOST, BACKUP_BUCKET, AWS_REGION: facts about this machine, not secrets.
+  - name: site-config
+    envs:
+      - secrets/site.env
+replacements:
+  - source:
+      kind: ConfigMap
+      name: site-config
+      fieldPath: data.HOST
+    targets:
+      - select:
+          kind: Ingress
+          name: api
+        fieldPaths:
+          - spec.rules.0.host
+          - spec.tls.0.hosts.0
