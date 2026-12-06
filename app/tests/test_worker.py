@@ -27,3 +27,10 @@ def test_successful_url_is_ok(monkeypatch):
 
     assert result["ok"] is True
     assert result["status_code"] == 200
+
+
+def test_non_http_scheme_is_refused():
+    result = worker.check_url("file:///etc/passwd")
+
+    assert result["ok"] is False
+    assert result["error"] == "unsupported scheme"

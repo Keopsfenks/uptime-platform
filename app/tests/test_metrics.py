@@ -31,7 +31,8 @@ def test_unknown_paths_do_not_create_new_series():
 
 
 def test_worker_records_target_state():
-    worker.record_result("demo", {"ok": False, "latency_ms": 120, "status_code": 500, "error": None})
+    result = {"ok": False, "latency_ms": 120, "status_code": 500, "error": None}
+    worker.record_result("demo", result)
 
     assert sample("uptime_target_up", {"target": "demo"}) == 0
     assert sample("uptime_checks_total", {"target": "demo", "result": "fail"}) >= 1
@@ -43,7 +44,8 @@ def test_api_process_does_not_export_worker_metrics():
 
     code = ("import main; from prometheus_client import generate_latest; "
             "print(generate_latest().decode())")
-    output = subprocess.run([sys.executable, "-c", code], capture_output=True,
+    # A fresh interpreter, so the registry only holds what importing main.py registers.
+    output = subprocess.run([sys.executable, "-c", code], capture_output=True,  # noqa: S603
                             text=True, check=True).stdout
 
     assert "uptime_http_requests_total" in output

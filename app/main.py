@@ -130,7 +130,7 @@ def create_target(target: TargetIn):
             ).fetchone()
     except psycopg.errors.UniqueViolation:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-                            detail="url already monitored")
+                            detail="url already monitored") from None
     return {"id": row[0], "name": target.name, "url": str(target.url)}
 
 

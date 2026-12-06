@@ -39,11 +39,16 @@ _reported_targets: set[str] = set()
 
 def check_url(url: str) -> dict:
     """Tek bir URL'ye istek atar, sonucu sözlük olarak döner. Asla exception fırlatmaz."""
+    # urllib also understands file:// and ftp://. The API only accepts http(s),
+    # but the worker must not trust what is in the database either.
+    if not url.startswith(("http://", "https://")):
+        return {"status_code": None, "latency_ms": 0, "ok": False, "error": "unsupported scheme"}
     start = time.perf_counter()
     status_code, error = None, None
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "uptime-platform/0.2.1"})
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        request = urllib.request.Request(  # noqa: S310 - scheme checked above
+            url, headers={"User-Agent": "uptime-platform/0.2.1"})
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310
             status_code = response.status
     except urllib.error.HTTPError as exc:
         status_code = exc.code
@@ -79,7 +84,8 @@ def run_once() -> int:
             conn.execute(
                 "INSERT INTO checks (target_id, status_code, latency_ms, ok, error) "
                 "VALUES (%s, %s, %s, %s, %s)",
-                (target_id, result["status_code"], result["latency_ms"], result["ok"], result["error"]),
+                (target_id, result["status_code"], result["latency_ms"], result["ok"],
+                 result["error"]),
             )
         log.info("checked url=%s ok=%s code=%s latency_ms=%s",
                  url, result["ok"], result["status_code"], result["latency_ms"])
