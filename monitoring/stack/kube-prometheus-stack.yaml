@@ -75,11 +75,11 @@ spec:
         existingSecret: grafana-admin
         userKey: admin-user
         passwordKey: admin-password
+      # Not exposed through the Ingress: the same values run on EC2, where
+      # port 80 is public and Traefik routes on the Host header alone.
+      # Access it with: kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
       ingress:
-        enabled: true
-        ingressClassName: traefik
-        hosts:
-          - grafana.localhost
+        enabled: false
       # 256Mi was OOMKilled during startup on Grafana 12/13; 512Mi leaves headroom.
       resources:
         requests:

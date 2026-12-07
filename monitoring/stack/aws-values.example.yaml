@@ -1,0 +1,46 @@
+# AWS-only overrides for the monitoring stack.
+# Copy to monitoring/stack/secrets/aws-values.yaml (gitignored), edit, then on the node:
+#   kubectl apply -f monitoring/stack/secrets/aws-values.yaml
+#
+# HelmChartConfig is merged on top of the HelmChart values by the k3s Helm
+# controller. There can be only one per chart, so every AWS override lives here.
+#
+# Why Grafana is off on a t3.small: measured on k3d with everything running,
+# the pods use ~1.35 GiB (Grafana ~0.5 GiB incl. sidecars, Prometheus ~0.4 GiB),
+# and k3s + containerd + the OS need ~0.5 GiB more. That is the whole 2 GiB.
+# Prometheus and Alertmanager stay, so alerts still work; queries go through
+# the Prometheus UI (port-forward). With a t3.medium, Grafana can stay on.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: kube-prometheus-stack
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    grafana:
+      enabled: false
+
+    # Uncomment and fill in to send alerts to Telegram (bot via @BotFather).
+    # The token never goes into Git: this file's copy in secrets/ is gitignored.
+    #
+    # alertmanager:
+    #   config:
+    #     route:
+    #       receiver: telegram
+    #       group_by: ["alertname", "namespace"]
+    #       group_wait: 30s
+    #       group_interval: 5m
+    #       repeat_interval: 4h
+    #       routes:
+    #         - receiver: "null"
+    #           matchers: ['alertname = "Watchdog"']
+    #         - receiver: "null"
+    #           matchers: ['alertname = "InfoInhibitor"']
+    #     receivers:
+    #       - name: "null"
+    #       - name: telegram
+    #         telegram_configs:
+    #           - bot_token: "123456:REPLACE_ME"
+    #             chat_id: 123456789
+    #             parse_mode: HTML
+    #             send_resolved: true
