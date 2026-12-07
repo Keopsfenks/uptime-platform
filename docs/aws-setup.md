@@ -2,6 +2,8 @@
 
 Everything in this guide is code that already runs or validates locally: Terraform `validate`, the AWS overlay and `deploy.sh` tested end to end on k3d. What is left are the steps only an account owner can do.
 
+**Prerequisite:** the GitHub repository must be **public**. The node clones it anonymously at boot, and `deploy.sh` fetches each commit the same way.
+
 **Expected cost:** about 23 USD/month, paid from the new-account credits:
 - t3.small: ~17.5 USD
 - 20 GB gp3: ~1.9 USD
@@ -67,18 +69,31 @@ kubectl apply -k platform/cert-manager
 kubectl -n cert-manager wait --for=condition=complete job/cert-manager-startupapicheck --timeout=300s
 kubectl apply -k platform/issuers
 
-# monitoring (optional on 2 GB, but it fits with the slim values)
-printf 'admin-user=admin\nadmin-password=%s\n' "$(openssl rand -hex 16)" > monitoring/stack/secrets/grafana.env
+# monitoring: AWS overrides first (Grafana off on 2 GB, optional Telegram), then the stack
+cp monitoring/stack/aws-values.example.yaml monitoring/stack/secrets/aws-values.yaml   # edit if needed
+kubectl apply -f monitoring/stack/secrets/aws-values.yaml
+printf 'admin-user=admin
+admin-password=%s
+' "$(openssl rand -hex 16)" > monitoring/stack/secrets/grafana.env
 kubectl apply -k monitoring/stack
 until kubectl get crd prometheusrules.monitoring.coreos.com; do sleep 5; done
 kubectl apply -k monitoring/uptime
 ```
 
-Grafana is **not** exposed publicly on AWS. I reach it through an SSM port forward:
+**Memory budget, measured on k3d with everything running:**
+- The pods use about 1.35 GiB in total. Grafana takes ~0.5 GiB of that (sidecars included) and Prometheus ~0.4 GiB.
+- k3s, containerd and the OS need roughly 0.5 GiB more.
+- That adds up to the whole 2 GiB of a t3.small. So on AWS I turn Grafana off: `aws-values.yaml` sets `grafana.enabled: false`.
+- Prometheus and Alertmanager stay, so every alert still works.
+- If I want dashboards on AWS, I would switch `instance_type` to `t3.medium`. That costs about 17 USD/month more.
+
+To look at metrics, I run a Prometheus port-forward in two hops:
 
 ```bash
-aws ssm start-session --target <instance_id> --document-name AWS-StartPortForwardingSessionToRemoteHost \
-  --parameters host=<grafana ClusterIP>,portNumber=80,localPortNumber=3000
+# on the node (SSM session):
+kubectl -n monitoring port-forward svc/kps-prometheus 9090:9090
+# on my laptop, second terminal:
+aws ssm start-session --target <instance_id> --document-name AWS-StartPortForwardingSession   --parameters portNumber=9090,localPortNumber=9090
 ```
 
 ## 4. Connect GitHub Actions
@@ -125,8 +140,8 @@ Checks:
 ## 6. Alerts to Telegram (optional)
 
 1. Create a bot with @BotFather and get your chat id.
-2. Copy `monitoring/stack/alertmanager-telegram.example.yaml` to `monitoring/stack/secrets/alertmanager-telegram.yaml`. That location is gitignored.
-3. Fill in the bot token and chat id, then `kubectl apply -f` it.
+2. Uncomment the `alertmanager` block in `monitoring/stack/secrets/aws-values.yaml` and fill in the bot token and chat id.
+3. Run `kubectl apply -f` on it again. The file is gitignored, so the token never reaches Git.
 
 ## Teardown
 

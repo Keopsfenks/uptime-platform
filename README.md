@@ -50,6 +50,7 @@ flowchart LR
 | Images | k3d registry | ECR, pulled with `ecr-credential-provider` (no stored tokens) |
 | TLS | – | cert-manager + Let's Encrypt, `sslip.io` hostname |
 | Backups | – | CronJob `pg_dump` → S3 (14-day lifecycle) |
+| Monitoring | Prometheus, Alertmanager, Grafana | Prometheus + Alertmanager. Grafana is off: I measured the pods at ~1.35 GiB, which does not fit next to k3s in 2 GiB |
 | Access | kubectl | SSM Session Manager, no SSH port |
 | CI/CD | – | GitHub Actions → OIDC role → ECR → SSM runs `deploy.sh` |
 
@@ -101,13 +102,13 @@ kubectl apply -k k8s/overlays/local
 # open http://localhost:8080
 ```
 
-Monitoring (optional, needs about 1.5 GB of RAM):
+Monitoring (optional; the pods use about 1.35 GiB of RAM, measured):
 
 ```bash
 cp monitoring/stack/secrets/grafana.env.example monitoring/stack/secrets/grafana.env
 kubectl apply -k monitoring/stack     # wait until the CRDs exist
 kubectl apply -k monitoring/uptime
-# Grafana: http://grafana.localhost:8080
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80   # http://localhost:3000
 ```
 
 Tests:

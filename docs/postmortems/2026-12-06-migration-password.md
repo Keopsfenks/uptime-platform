@@ -6,17 +6,13 @@
 
 ## Summary
 
-The migration Job failed with `FATAL: password authentication failed for user "uptime"`.
-
-The Postgres password in my secrets file contained spaces. The app builds its connection string as a URL:
+The migration Job failed with `FATAL: password authentication failed for user "uptime"`. The password in my secrets file contained spaces, and the app builds its connection string as a URL:
 
 ```
 postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
 ```
 
-A space is not valid inside a URL unless it is percent-encoded, so the password that reached Postgres was not the one stored in the database.
-
-The incident took longer than it needed to for three reasons:
+I fixed it by rotating to a URL-safe password. The incident took longer than it needed to for three reasons:
 - One of my diagnostic checks gave a false "the password works".
 - The secret had to be changed in two places.
 - My second attempt introduced trailing whitespace.
@@ -35,8 +31,17 @@ The incident took longer than it needed to for three reasons:
 
 ## Root cause
 
-1. The password contained characters (spaces) that are not URL-safe, and it was placed into a URL without encoding.
-2. Contributing: the official Postgres image only reads `POSTGRES_PASSWORD` when it initialises an **empty** data directory. Changing the secret alone does nothing to an existing database. A password change needs two steps: `ALTER USER` first, then the secret.
+**Most likely:** the spaces in the password, placed into a URL without percent-encoding.
+
+**Not proven.** I have to be honest about the evidence:
+- The only check that said "the database accepts this password" went through `127.0.0.1`, which does not check passwords at all (see below). So I never confirmed that the database and the secret agreed before the rotation.
+- During the second attempt, a URL with two *trailing* spaces in the password still logged in, against a database password without them. The client's URL parsing is more forgiving than I assumed, at least at the end of the password.
+- So a second explanation is possible: the database and the secret were already out of sync from first initialisation. The Postgres image only reads `POSTGRES_PASSWORD` when it initialises an **empty** data directory, so editing the secret after that changes nothing in the database.
+
+I can no longer tell the two apart, because the old password is gone. The fixes below cover both:
+- A URL-safe alphabet removes the encoding question.
+- The two-step rotation (`ALTER USER` first, then the secret) removes the drift.
+- The pod-IP check detects either problem in seconds.
 
 ## Why diagnosis was slow
 
