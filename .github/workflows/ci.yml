@@ -82,7 +82,7 @@ jobs:
       - run: terraform fmt -check -recursive infra
       - name: validate
         run: |
-          for stack in infra/bootstrap infra/terraform; do
+          for stack in infra/bootstrap infra/terraform infra/terraform-prod; do
             terraform -chdir="$stack" init -backend=false -input=false
             terraform -chdir="$stack" validate
           done
