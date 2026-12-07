@@ -1,0 +1,139 @@
+# Going live on AWS
+
+Everything in this guide is code that already runs or validates locally: Terraform `validate`, the AWS overlay and `deploy.sh` tested end to end on k3d. What is left are the steps only an account owner can do.
+
+**Expected cost:** about 23 USD/month, paid from the new-account credits:
+- t3.small: ~17.5 USD
+- 20 GB gp3: ~1.9 USD
+- public IPv4: ~3.6 USD
+- ECR and S3: cents
+
+When I wrote this (December 2026), new accounts on the AWS Free plan got 100 USD in credits, plus up to 100 USD more for completing activities, valid for 6 months.
+
+## 0. Account hygiene (before any Terraform)
+
+1. Create the account on the **Free plan** and turn on **MFA for the root user**. After that I do not use root again.
+2. **Do not enable AWS Organizations or IAM Identity Center.** Either one moves the account to the paid plan, and the Free plan credits are lost.
+3. Create an IAM user for myself with console access and MFA. For the setup phase it gets `AdministratorAccess`.
+4. Sign in from the CLI with short-lived credentials instead of access keys. This needs AWS CLI ≥ 2.32:
+
+   ```bash
+   aws login --profile uptime
+   export AWS_PROFILE=uptime
+   ```
+
+   If Terraform cannot pick these credentials up, export them for the current shell:
+
+   ```powershell
+   aws configure export-credentials --profile uptime --format powershell | Invoke-Expression
+   ```
+
+## 1. Bootstrap: budget alarm + state bucket
+
+```bash
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars      # my e-mail, gitignored
+terraform init
+terraform apply
+```
+
+The budget alarm is applied first, so every later mistake costs an e-mail, not money. The output `state_bucket` is needed in the next step.
+
+## 2. Main stack
+
+```bash
+cd ../terraform
+cp terraform.tfvars.example terraform.tfvars
+terraform init -backend-config="bucket=<state_bucket>"
+terraform plan -out tfplan        # read it: ~30 resources, 1 instance, 1 EIP
+terraform apply tfplan
+```
+
+- Confirm the SNS subscription e-mail. Without that, CloudWatch alarms go nowhere.
+- The instance needs about 2 minutes to install k3s.
+
+```bash
+aws ssm start-session --target <instance_id>
+sudo cloud-init status --wait            # "status: done"
+sudo k3s kubectl get nodes               # Ready
+```
+
+## 3. Platform add-ons (once, in the SSM session)
+
+```bash
+sudo -i
+cd /opt/uptime-platform
+kubectl apply -k platform/cert-manager
+kubectl -n cert-manager wait --for=condition=complete job/cert-manager-startupapicheck --timeout=300s
+kubectl apply -k platform/issuers
+
+# monitoring (optional on 2 GB, but it fits with the slim values)
+printf 'admin-user=admin\nadmin-password=%s\n' "$(openssl rand -hex 16)" > monitoring/stack/secrets/grafana.env
+kubectl apply -k monitoring/stack
+until kubectl get crd prometheusrules.monitoring.coreos.com; do sleep 5; done
+kubectl apply -k monitoring/uptime
+```
+
+Grafana is **not** exposed publicly on AWS. I reach it through an SSM port forward:
+
+```bash
+aws ssm start-session --target <instance_id> --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters host=<grafana ClusterIP>,portNumber=80,localPortNumber=3000
+```
+
+## 4. Connect GitHub Actions
+
+In the repository settings:
+
+- **Environments → New environment → `production`.** Optionally add myself as a required reviewer, so every deploy waits for my approval.
+- **Variables:**
+
+  | Variable | Value |
+  |---|---|
+  | `AWS_DEPLOY_ROLE_ARN` | `terraform output github_deploy_role_arn` |
+  | `AWS_INSTANCE_ID` | `terraform output instance_id` |
+  | `AWS_REGION` | `eu-central-1` |
+  | `APP_URL` | `terraform output app_url` |
+
+No secrets are needed: the workflow gets temporary AWS credentials through OIDC.
+
+The next push to `main` runs these steps:
+1. Test.
+2. Build and push `uptime-platform:<sha>` to ECR.
+3. Run `deploy.sh <sha>` on the node through SSM. On the first run it generates the database password and the API key.
+4. Smoke-test `/readyz`.
+
+## 5. After the first deploy
+
+```bash
+# API key, generated on the node, root-only:
+aws ssm start-session --target <instance_id>
+sudo cat /etc/uptime-platform/app.env
+```
+
+```bash
+curl -X POST https://<ip-with-dashes>.sslip.io/api/targets \
+  -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{"name":"Example","url":"https://example.com"}'
+```
+
+Checks:
+- The certificate is a real Let's Encrypt certificate (cert-manager uses the HTTP-01 challenge on port 80).
+- `kubectl -n uptime get certificate` shows READY = True.
+- `kubectl -n uptime create job --from=cronjob/postgres-backup backup-first` produces an object under `postgres/` in the backup bucket.
+
+## 6. Alerts to Telegram (optional)
+
+1. Create a bot with @BotFather and get your chat id.
+2. Copy `monitoring/stack/alertmanager-telegram.example.yaml` to `monitoring/stack/secrets/alertmanager-telegram.yaml`. That location is gitignored.
+3. Fill in the bot token and chat id, then `kubectl apply -f` it.
+
+## Teardown
+
+```bash
+cd infra/terraform && terraform destroy
+```
+
+- This removes everything except the bootstrap stack.
+- The state bucket has `prevent_destroy`.
+- The budget alarm stays on as well, which is what I want.
