@@ -9,11 +9,11 @@
 >   - Terraform ile AWS altyapısı: VPC, EC2, ECR, S3, IAM, GitHub OIDC, bütçe alarmı
 >   - GitHub Actions ile test, build ve deploy
 >   - Gerçek olaylardan yazılmış runbook'lar ve postmortem'ler
-> - Her şeyi önce kendi bilgisayarımda k3d üzerinde çalıştırdım. Şu an AWS'de canlı: https://16-170-50-99.sslip.io
+> - Her şeyi önce kendi bilgisayarımda k3d üzerinde çalıştırdım. 12 Aralık'ta AWS'de canlıya aldım ve doğruladım; hesabım ücretli planda çıktığı için sonra `terraform destroy` ile kaldırdım.
 
 A small uptime monitor and public status page, and, more importantly, the platform around it. I built it to learn cloud and platform engineering by doing: running a service on Kubernetes, watching it, breaking it on purpose and writing down what happened.
 
-**Status:** live on AWS at **https://16-170-50-99.sslip.io**. It runs on one EC2 `t3.small` in eu-north-1, is deployed by GitHub Actions through OIDC and SSM, and is backed up nightly to S3. The monitoring stack runs locally on k3d, not yet on the live node: [why](docs/postmortems/2026-12-12-node-out-of-cpu-credits.md).
+**Status:** on 12 December 2026 I took it live on AWS: one EC2 `t3.small` in eu-north-1, real Let's Encrypt certificate, deploys from GitHub Actions through OIDC and SSM, and a nightly backup to S3 that I tested by hand. It ran for about an hour, and I learned two things the local cluster could not teach me ([postmortem](docs/postmortems/2026-12-12-node-out-of-cpu-credits.md)). Then I ran `terraform destroy`, because my account turned out to be on the paid plan with no credits. Bringing it back takes `terraform apply` and four repository variables, see [docs/aws-setup.md](docs/aws-setup.md).
 
 ## What it does
 
