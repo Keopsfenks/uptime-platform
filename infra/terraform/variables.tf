@@ -14,6 +14,18 @@ variable "github_repository" {
   default     = "Keopsfenks/uptime-platform"
 }
 
+variable "github_oidc_subject_prefix" {
+  description = <<-EOT
+    Start of the OIDC "sub" claim GitHub sends for this repository. The repository
+    uses immutable subjects, which carry the owner and repository IDs:
+    repo:<owner>@<owner_id>/<repo>@<repo_id>. A repository deleted and recreated
+    under the same name gets a new ID, so it cannot take over the deploy role.
+    Read it with: gh api repos/OWNER/REPO/actions/oidc/customization/sub
+  EOT
+  type        = string
+  default     = "repo:Keopsfenks@51726168/uptime-platform@1485100657"
+}
+
 variable "instance_type" {
   description = "2 GB RAM is the minimum for k3s + Postgres + Prometheus + Grafana."
   type        = string
