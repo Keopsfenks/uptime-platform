@@ -23,3 +23,7 @@ monitoring/**/secrets/*.yaml
 # Kişisel çalışma notları
 _notlar/
 k8s/release/
+
+# Terraform plan files can contain sensitive values
+tfplan
+*.tfplan
