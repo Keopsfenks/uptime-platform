@@ -47,7 +47,7 @@ flowchart TB
 
 A new `k8s/overlays/eks` would set the image to ECR, switch the Ingress class to `alb`, and replace the Postgres StatefulSet with an `ExternalName` Service pointing to RDS. This is why the base and overlay split exists.
 
-## Cost estimate (eu-central-1, on-demand, approximate)
+## Cost estimate (Frankfurt eu-central-1 list prices, on-demand, approximate; Stockholm is similar or slightly cheaper)
 
 | Item | Monthly (USD) |
 |---|---|
@@ -67,7 +67,7 @@ These are estimates from public on-demand prices when I wrote this. I would conf
 3. **Graviton** (t4g / m7g nodes) costs ~20% less. The image would need to be built for arm64 as well, with `docker buildx --platform linux/amd64,linux/arm64`.
 4. **VPC endpoints** for ECR and S3. They cut NAT data-processing charges when image pulls and backups are frequent.
 
-For comparison, today's single-node setup costs ~23 USD/month: about 17× cheaper, and it fits the budget of a learning project. The price is the availability, which the table above buys back.
+For comparison, today's single-node setup costs ~21 USD/month: about 19× cheaper, and it fits the budget of a learning project. The price is the availability, which the table above buys back.
 
 ## Migration plan
 

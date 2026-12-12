@@ -13,7 +13,7 @@ terraform {
   # use_lockfile = S3-native state locking (no DynamoDB table needed since Terraform 1.10).
   backend "s3" {
     key          = "uptime-platform/terraform.tfstate"
-    region       = "eu-central-1"
+    region       = "eu-north-1"
     encrypt      = true
     use_lockfile = true
   }

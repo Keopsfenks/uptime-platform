@@ -4,13 +4,17 @@ Everything in this guide is code that already runs or validates locally: Terrafo
 
 **Prerequisite:** the GitHub repository must be **public**. The node clones it anonymously at boot, and `deploy.sh` fetches each commit the same way.
 
-**Expected cost:** about 23 USD/month, paid from the new-account credits:
-- t3.small: ~17.5 USD
-- 20 GB gp3: ~1.9 USD
-- public IPv4: ~3.6 USD
+**Region:** `eu-north-1` (Stockholm). My account's default project region is eu-north-1, and `aws login` refused other regions. Stockholm is also one of the cheaper EU regions.
+
+**Expected cost:** about 21 USD/month, paid from the new-account credits. On-demand prices come from the AWS Pricing API for eu-north-1, December 2026:
+- t3.small: 0.0216 USD/h → ~15.8 USD
+- 20 GB gp3: 0.0836 USD/GB-month → ~1.7 USD
+- public IPv4: 0.005 USD/h → ~3.7 USD
 - ECR and S3: cents
 
-When I wrote this (December 2026), new accounts on the AWS Free plan got 100 USD in credits, plus up to 100 USD more for completing activities, valid for 6 months.
+When I wrote this, new accounts on the AWS Free plan got 100 USD in credits, plus up to 100 USD more for completing activities, valid for 6 months.
+- Running all 6 months costs ~127 USD. That is more than the guaranteed 100 USD, so I either earn some of the activity credits or `terraform destroy` when I am not using it.
+- `c7i-flex.large` (4 GiB) is also on the Free plan list and would fit Grafana, but at 0.0908 USD/h (~66 USD/month) it would burn the credits in about 3 months.
 
 ## 0. Account hygiene (before any Terraform)
 
@@ -85,7 +89,7 @@ kubectl apply -k monitoring/uptime
 - k3s, containerd and the OS need roughly 0.5 GiB more.
 - That adds up to the whole 2 GiB of a t3.small. So on AWS I turn Grafana off: `aws-values.yaml` sets `grafana.enabled: false`.
 - Prometheus and Alertmanager stay, so every alert still works.
-- If I want dashboards on AWS, I would switch `instance_type` to `t3.medium`. That costs about 17 USD/month more.
+- If I want dashboards on AWS, I would switch `instance_type` to `t3.medium`. That costs about 16 USD/month more.
 
 To look at metrics, I run a Prometheus port-forward in two hops:
 
@@ -107,7 +111,7 @@ In the repository settings:
   |---|---|
   | `AWS_DEPLOY_ROLE_ARN` | `terraform output github_deploy_role_arn` |
   | `AWS_INSTANCE_ID` | `terraform output instance_id` |
-  | `AWS_REGION` | `eu-central-1` |
+  | `AWS_REGION` | `eu-north-1` |
   | `APP_URL` | `terraform output app_url` |
 
 No secrets are needed: the workflow gets temporary AWS credentials through OIDC.

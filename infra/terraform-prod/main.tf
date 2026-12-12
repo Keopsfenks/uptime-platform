@@ -26,7 +26,7 @@ provider "aws" {
 
 variable "region" {
   type    = string
-  default = "eu-central-1"
+  default = "eu-north-1"
 }
 
 variable "kubernetes_version" {
