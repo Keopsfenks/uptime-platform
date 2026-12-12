@@ -49,6 +49,8 @@ On a starved CPU, uvicorn took longer to start than the liveness probe allowed (
 ## Fixes
 
 - **startupProbe on the API.** Liveness only starts after `/healthz` has answered once, and startup may take up to 3 minutes (5 s × 36). A slow start is no longer treated as a dead process.
+- **Longer deploy timeouts.** The deploy that shipped the startup probe failed in CI. The migration Job did finish, but on the throttled node it took 3 min 43 s, and `deploy.sh` waited only 180 s. It now waits 300 s for the migration and 240 s per rollout.
+- **Re-running a failed deploy works now.** "Re-run failed jobs" failed because the image tag already existed, and ECR tags are immutable. The deploy job now skips the build when the image for that commit is already in ECR.
 - **No monitoring stack on this node.** A 2 GiB burstable instance with zero credits cannot run the app, k3s and Prometheus together. My options and their prices are in [aws-setup.md](../aws-setup.md).
 
 ## What I learned

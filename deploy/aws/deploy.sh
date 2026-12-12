@@ -83,13 +83,16 @@ YAML
 kubectl -n uptime delete job migrate --ignore-not-found
 kubectl apply -k "$RELEASE"
 
-if ! kubectl -n uptime wait --for=condition=complete job/migrate --timeout=180s; then
+# Generous timeouts: with no CPU credits left, the first migration of a new
+# image took 3m43s on the t3.small (2026-12-12 postmortem). Worst case is
+# 300 + 2 x 240 = 780 s, inside the 900 s SSM execution timeout.
+if ! kubectl -n uptime wait --for=condition=complete job/migrate --timeout=300s; then
   log "migration failed"
   kubectl -n uptime logs job/migrate --tail=50 || true
   exit 1
 fi
 for deploy in api worker; do
-  if ! kubectl -n uptime rollout status "deploy/$deploy" --timeout=180s; then
+  if ! kubectl -n uptime rollout status "deploy/$deploy" --timeout=240s; then
     log "rollout of $deploy did not finish; the previous ReplicaSet keeps serving"
     kubectl -n uptime get pods -o wide
     kubectl -n uptime describe "deploy/$deploy" | tail -20
