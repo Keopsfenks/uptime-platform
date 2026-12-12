@@ -9,11 +9,11 @@
 >   - Terraform ile AWS altyapısı: VPC, EC2, ECR, S3, IAM, GitHub OIDC, bütçe alarmı
 >   - GitHub Actions ile test, build ve deploy
 >   - Gerçek olaylardan yazılmış runbook'lar ve postmortem'ler
-> - Her şeyi önce kendi bilgisayarımda k3d üzerinde çalıştırdım. AWS kodu hazır ve doğrulanmış durumda.
+> - Her şeyi önce kendi bilgisayarımda k3d üzerinde çalıştırdım. Şu an AWS'de canlı: https://16-170-50-99.sslip.io
 
 A small uptime monitor and public status page, and, more importantly, the platform around it. I built it to learn cloud and platform engineering by doing: running a service on Kubernetes, watching it, breaking it on purpose and writing down what happened.
 
-**Status:** the whole stack runs on my laptop on k3d. The AWS infrastructure (Terraform) and the deploy pipeline are written and validated. Going live on AWS is the next step, see [docs/aws-setup.md](docs/aws-setup.md).
+**Status:** live on AWS at **https://16-170-50-99.sslip.io**. It runs on one EC2 `t3.small` in eu-north-1, is deployed by GitHub Actions through OIDC and SSM, and is backed up nightly to S3. The monitoring stack runs locally on k3d, not yet on the live node: [why](docs/postmortems/2026-12-12-node-out-of-cpu-credits.md).
 
 ## What it does
 
@@ -132,6 +132,7 @@ ruff check . && pytest              # integration tests run when TEST_DATABASE_U
 - Postmortems:
   - [migration could not log in to Postgres](docs/postmortems/2026-12-06-migration-password.md)
   - [502 while a pod was terminating](docs/postmortems/2026-12-07-502-during-pod-termination.md)
+  - [live site down after installing monitoring on a node with no CPU credits](docs/postmortems/2026-12-12-node-out-of-cpu-credits.md)
 - [Production design](docs/production-design.md): how I would run this on EKS and RDS, with a cost estimate
 
 ## Known limitations

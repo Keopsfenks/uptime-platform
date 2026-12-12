@@ -88,6 +88,8 @@ kubectl apply -k monitoring/uptime
 - The pods use about 1.35 GiB in total. Grafana takes ~0.5 GiB of that (sidecars included) and Prometheus ~0.4 GiB.
 - k3s, containerd and the OS need roughly 0.5 GiB more.
 - That adds up to the whole 2 GiB of a t3.small. So on AWS I turn Grafana off: `aws-values.yaml` sets `grafana.enabled: false`.
+- **CPU was the real limit, not memory.** A T3 instance starts with zero CPU credits, and with `cpu_credits = "standard"` it is held at 20% CPU until it earns more. Installing the monitoring stack on the fresh node took the live site down ([postmortem](postmortems/2026-12-12-node-out-of-cpu-credits.md)). Right now the live node runs only the app, and the monitoring stack is not installed there.
+- My options to bring it back: wait a day for the credit balance to fill (up to 576 credits) and try again, switch to `cpu_credits = "unlimited"` (surplus CPU is billed), or use a `t3.medium`.
 - Prometheus and Alertmanager stay, so every alert still works.
 - If I want dashboards on AWS, I would switch `instance_type` to `t3.medium`. That costs about 16 USD/month more.
 
@@ -115,6 +117,14 @@ In the repository settings:
   | `APP_URL` | `terraform output app_url` |
 
 No secrets are needed: the workflow gets temporary AWS credentials through OIDC.
+
+**The OIDC subject must match exactly.** My first deploy failed with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. The trust policy expected `repo:Keopsfenks/uptime-platform:environment:production`, but this repository uses GitHub's immutable subjects. The token actually says `repo:Keopsfenks@51726168/uptime-platform@1485100657:environment:production`. The numbers are the owner and repository IDs, so a repository deleted and recreated under the same name cannot assume the role. I check what GitHub sends before applying:
+
+```bash
+gh api repos/OWNER/REPO/actions/oidc/customization/sub
+```
+
+and put the `sub_claim_prefix` from that output into `github_oidc_subject_prefix`.
 
 The next push to `main` runs these steps:
 1. Test.
